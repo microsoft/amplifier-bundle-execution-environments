@@ -1,5 +1,5 @@
 bundle:
-  name: behavior-env-all
+  name: env-all
   version: 0.2.0
   description: Complete execution environment toolkit — local, Docker, SSH with security
 
