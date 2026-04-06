@@ -10,12 +10,12 @@ bundle:
     targets specific instances by name, and destroys them when done.
 
 includes:
-  - bundle: env-all:behaviors/env-all     # Everything (default)
+  - bundle: ./behaviors/env-all #Everything (default)
   # Individual behaviors (for selective inclusion):
-  #   - bundle: env-all:behaviors/env-core      # Local only — no Docker/SSH deps
-  #   - bundle: env-all:behaviors/env-docker    # Local + Docker (with compose)
-  #   - bundle: env-all:behaviors/env-ssh       # Local + SSH (with auto-discovery)
-  #   - bundle: env-all:behaviors/env-security  # Add-on: env var filtering + wrappers
+  #   - bundle: ./behaviors/env-core      # Local only — no Docker/SSH deps
+  #   - bundle: ./behaviors/env-docker    # Local + Docker (with compose)
+  #   - bundle: ./behaviors/env-ssh       # Local + SSH (with auto-discovery)
+  #   - bundle: ./behaviors/env-security  # Add-on: env var filtering + wrappers
 ---
 
 # env-all
