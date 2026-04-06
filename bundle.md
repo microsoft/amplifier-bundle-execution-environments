@@ -1,6 +1,6 @@
 ---
 bundle:
-  name: env-all
+  name: execution-environments
   version: 0.2.0
   description: |
     Instance-based execution environment toolkit.
