@@ -22,6 +22,16 @@ env_create(type="ssh", name="pi", host="voicebox")
 ```
 Explicit params always override auto-discovered values.
 
+## Server Identity
+
+SSH verifies host keys using AsyncSSH's default known-hosts lookup and operator
+SSH configuration. Unknown or changed keys fail without automatic enrollment or
+an insecure retry. Ask the operator to provision independently verified host keys;
+do not disable verification through tool inputs. Trust-file selection and explicit
+legacy exceptions are host/module configuration only (see the README's SSH
+migration section). Discovery aliases normally verify the resolved `HostName`;
+non-default ports use `[hostname]:port` entries.
+
 ## Multi-Environment Example
 
 ```

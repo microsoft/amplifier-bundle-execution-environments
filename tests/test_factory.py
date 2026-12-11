@@ -6,6 +6,8 @@ import asyncio
 from dataclasses import dataclass
 from typing import Any
 
+import pytest
+
 from amplifier_core import ToolResult
 from amplifier_env_common.backends.docker import DockerBackend
 from amplifier_env_common.backends.local import LocalBackend
@@ -1506,3 +1508,66 @@ class TestFactorySSHConsolidatedImport:
         # Verify the consolidated classes were used
         mock_config_cls.assert_called_once()
         mock_connection.connect.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("module_config", "expected"),
+    [
+        ({}, ()),
+        ({"ssh_known_hosts": ()}, ()),
+        ({"ssh_known_hosts": "/operator/known_hosts"}, "/operator/known_hosts"),
+        ({"ssh_known_hosts": None}, None),
+    ],
+)
+def test_mounted_factory_ssh_policy_is_operator_only(module_config, expected):
+    """Mount passes policy without losing the existing tool or connection fields."""
+    from unittest.mock import AsyncMock, patch
+
+    from amplifier_env_common.backends.ssh import AsyncSSHBackend
+    from amplifier_module_tools_env_all import mount
+
+    coordinator = MockCoordinator()
+    coordinator.mount = AsyncMock()
+    config = {"backends": ["ssh"], "enable_security": False, **module_config}
+    asyncio.run(mount(coordinator, config))
+    tools = {call.kwargs["name"]: call.args[1] for call in coordinator.mount.call_args_list}
+    tool = tools["env_create"]
+    assert tool._backends == ["ssh"]
+    assert tool._enable_security is False
+    assert "known_hosts" not in tool.input_schema["properties"]
+    assert "ssh_known_hosts" not in tool.input_schema["properties"]
+    assert "env_policy" not in tool.input_schema["properties"]
+    with (
+        patch(
+            "amplifier_module_tools_env_all.ssh_discovery.discover_ssh_config",
+            return_value={
+                "resolved_host": "example.test",
+                "port": 2222,
+                "username": "discovered-user",
+                "key_file": "/discovered/key",
+            },
+        ),
+        patch.object(AsyncSSHBackend, "connect", autospec=True) as connect,
+    ):
+        connect.return_value = AsyncMock()
+        result = asyncio.run(
+            tool.execute(
+                {
+                    "type": "ssh",
+                    "name": "remote",
+                    "host": "alias",
+                    # Unadvertised model fields must not override host policy.
+                    "known_hosts": None,
+                    "ssh_known_hosts": None,
+                }
+            )
+        )
+    assert result.success, result.error
+    ssh_config = connect.call_args.args[0]._config
+    assert ssh_config.known_hosts == expected
+    assert ssh_config.host == "example.test"
+    assert ssh_config.port == 2222
+    assert ssh_config.username == "discovered-user"
+    assert ssh_config.key_file == "/discovered/key"
+    assert ssh_config.connect_timeout == 30
+    assert result.output["port"] == 2222

@@ -23,11 +23,15 @@ class EnvCreateTool:
         coordinator: Any,
         backends: list[str] | None = None,
         enable_security: bool = True,
+        ssh_known_hosts: Any = (),
     ) -> None:
         self._registry = registry
         self._coordinator = coordinator
         self._backends = backends or ["local", "docker", "ssh"]
         self._enable_security = enable_security
+        # Host/module policy only, never taken from model tool input.
+        # () is AsyncSSH's default lookup; explicit None is an insecure opt-out.
+        self._ssh_known_hosts = ssh_known_hosts
 
     @property
     def name(self) -> str:
@@ -440,9 +444,10 @@ class EnvCreateTool:
 
             config = SSHConnectionConfig(
                 host=resolved_host,
+                port=port or 22,
                 username=username,
                 key_file=key_file,
-                known_hosts=None,
+                known_hosts=self._ssh_known_hosts,
             )
             async_backend = AsyncSSHBackend(config=config)
             connection = SSHConnection(config=config, backend=async_backend)

@@ -566,3 +566,50 @@ class TestGrepParams:
         await backend.grep("pattern", path="/home/user")
         cmd = mock_exec.calls[0]["cmd"]
         assert "-m " not in cmd
+
+
+class TestSSHHostVerificationConfig:
+    def test_default_uses_asyncssh_default_not_insecure_none(self):
+        from amplifier_env_common.backends.ssh import SSHConnectionConfig
+
+        assert SSHConnectionConfig(host="example.test").known_hosts == ()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("known_hosts", [(), "/operator/known_hosts", None])
+    async def test_forwards_policy_and_existing_connection_fields(
+        self, known_hosts, monkeypatch, caplog
+    ):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        from amplifier_env_common.backends.ssh import (
+            AsyncSSHBackend,
+            SSHConnectionConfig,
+        )
+
+        connect = AsyncMock()
+        monkeypatch.setitem(sys.modules, "asyncssh", SimpleNamespace(connect=connect))
+        config = SSHConnectionConfig(
+            host="example.test",
+            port=2222,
+            username="operator",
+            key_file="/operator/key",
+            known_hosts=known_hosts,
+            connect_timeout=7,
+        )
+        await AsyncSSHBackend(config).connect()
+        connect.assert_awaited_once_with(
+            host="example.test",
+            port=2222,
+            username="operator",
+            client_keys=["/operator/key"],
+            known_hosts=known_hosts,
+            login_timeout=7,
+        )
+        warnings = [r.message for r in caplog.records if r.levelname == "WARNING"]
+        if known_hosts is None:
+            assert len(warnings) == 1
+            assert "host key verification is disabled" in warnings[0]
+        else:
+            assert not warnings

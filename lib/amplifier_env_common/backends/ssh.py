@@ -22,6 +22,7 @@ in env_create.
 from __future__ import annotations
 
 import dataclasses
+import logging
 import shlex
 import time
 from typing import Any, Callable
@@ -36,13 +37,19 @@ from ..models import EnvExecResult, EnvFileEntry
 
 @dataclasses.dataclass
 class SSHConnectionConfig:
-    """Configuration for an SSH connection."""
+    """Configuration for an SSH connection.
+
+    ``known_hosts=()`` uses AsyncSSH's default trust lookup, including explicit
+    operator SSH configuration. A path selects a provisioned known-hosts file.
+    Explicit ``None`` retains the legacy insecure opt-out and logs a warning
+    when connecting; it must not be used as a fallback for verification errors.
+    """
 
     host: str
     port: int = 22
     username: str | None = None
     key_file: str | None = None
-    known_hosts: Any = None
+    known_hosts: Any = ()
     connect_timeout: float = 30
 
 
@@ -59,6 +66,12 @@ class AsyncSSHBackend:
     async def connect(self) -> Any:
         """Open an asyncssh connection using the stored config."""
         import asyncssh  # lazy — ImportError caught by callers
+
+        if self._config.known_hosts is None:
+            logging.getLogger(__name__).warning(
+                "SSH host key verification is disabled (known_hosts=None); "
+                "use only as an explicit operator exception."
+            )
 
         connect_kwargs: dict[str, Any] = {
             "host": self._config.host,
