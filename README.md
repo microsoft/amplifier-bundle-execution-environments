@@ -52,6 +52,45 @@ env_exec(instance="pi", command="uname -a")
 env_destroy(instance="pi")
 ```
 
+### SSH host identity and migration
+
+SSH now verifies server host keys by default, in both `env_create` and the shared
+`SSHConnectionConfig` library. Previously these paths disabled verification.
+Unknown or changed keys fail the connection; there is no automatic trust-on-first-use
+(TOFU), key enrollment, or insecure retry.
+
+Before connecting, provision a known-hosts entry using a host key whose fingerprint
+you have verified through a trusted, independent channel (for example, your server
+administrator). Do not treat unauthenticated `ssh-keyscan` output as proof of
+identity. The default is AsyncSSH's normal lookup (`known_hosts=()`), typically
+`~/.ssh/known_hosts`, honoring explicit operator SSH configuration such as
+`UserKnownHostsFile` and `HostKeyAlias`. Existing operator exceptions in that
+configuration (including `UserKnownHostsFile none`) remain effective; this is not
+a global ban on insecure SSH settings.
+
+For a separate trust file, set **host/module configuration**, not tool input:
+
+```yaml
+# Within the existing tools-env-all module's config:
+backends: [local, ssh]
+ssh_known_hosts: /absolute/path/to/provisioned_known_hosts
+```
+
+Omit `ssh_known_hosts` to restore default lookup (Python callers can explicitly use
+`()`); a path selects that file. An explicit YAML `ssh_known_hosts: null` preserves
+the deliberately insecure legacy behavior and emits a warning on connection.
+This disables server identity verification and permits impersonation/MITM; use it
+only as an operator-chosen exception with an independently secured transport.
+Likewise, library callers may explicitly pass `SSHConnectionConfig(...,
+known_hosts=None)`. Neither setting is an `env_create` input, and changing
+`enable_security` does not disable host-key verification.
+
+Discovery resolves SSH aliases to `HostName` before connecting, so normally
+provision trust for that resolved hostname/address, not just the discovery alias.
+For a non-default port, use `[hostname]:port` known-hosts entries. AsyncSSH
+`HostKeyAlias`, if used, must apply to the resolved endpoint's SSH config block.
+The lightweight discovery parser itself does not implement `HostKeyAlias`.
+
 ## Architecture
 
 This bundle follows the [thin bundle pattern](https://github.com/microsoft/amplifier):

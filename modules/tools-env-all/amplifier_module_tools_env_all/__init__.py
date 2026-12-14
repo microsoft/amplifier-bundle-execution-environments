@@ -64,6 +64,7 @@ async def mount(
             coordinator=coordinator,
             backends=backends,
             enable_security=enable_security,
+            ssh_known_hosts=config.get("ssh_known_hosts", ()),
         ),
         EnvDestroyTool(registry=registry),
         EnvListTool(registry=registry),
