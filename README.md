@@ -73,7 +73,6 @@ For a separate trust file, set **host/module configuration**, not tool input:
 ```yaml
 # Within the existing tools-env-all module's config:
 backends: [local, ssh]
-enable_security: false
 ssh_known_hosts: /absolute/path/to/provisioned_known_hosts
 ```
 
